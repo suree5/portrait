@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Animated Love Art</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+        }
+
+        body {
+            background: #050505;
+            color: white;
+            text-align: center;
+            font-family: monospace;
+            margin: 0;
+            padding: 32px 16px;
+        }
+
+        h2 {
+            margin: 0 0 18px;
+            letter-spacing: 0.12em;
+            transition: color 180ms ease, text-shadow 180ms ease, transform 180ms ease;
+        }
+
+        h2:hover {
+            color: #9efcff;
+            text-shadow: 0 0 18px rgba(158, 252, 255, 0.55);
+            transform: translateY(-2px);
+        }
+
+        .upload-label {
+            display: inline-block;
+            margin-bottom: 8px;
+            padding: 10px 16px;
+            border: 1px solid #3a3a3a;
+            border-radius: 999px;
+            color: #eaeaea;
+            background: #111;
+            cursor: pointer;
+            transition:
+                color 180ms ease,
+                border-color 180ms ease,
+                background 180ms ease,
+                box-shadow 180ms ease,
+                transform 180ms ease;
+        }
+
+        .upload-label:hover {
+            color: #071214;
+            border-color: #9efcff;
+            background: #9efcff;
+            box-shadow: 0 0 24px rgba(158, 252, 255, 0.35);
+            transform: translateY(-2px);
+        }
+
+        .upload-label:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        #upload {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+
+        #upload:focus-visible + .upload-label {
+            outline: 2px solid #9efcff;
+            outline-offset: 4px;
+        }
+
+        canvas {
+            display: block;
+            margin: 20px auto;
+            max-width: 100%;
+            height: auto !important;
+            border: 1px solid #252525;
+            border-radius: 8px;
+            cursor: crosshair;
+            transition:
+                border-color 220ms ease,
+                box-shadow 220ms ease,
+                transform 220ms ease;
+        }
+
+        canvas:hover {
+            border-color: #6dcfd7;
+            box-shadow:
+                0 0 18px rgba(109, 207, 215, 0.22),
+                0 16px 48px rgba(0, 0, 0, 0.55);
+            transform: scale(1.012);
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Animated Love Art</h2>
+<input type="file" id="upload" accept="image/*">
+<label class="upload-label" for="upload">Choose an image</label>
+
+<script>
+let img;
+let revealStartedAt = 0;
+let revealDuration = 2400;
+let ripples = [];
+let mouseMotionX = 0;
+let mouseMotionY = 0;
+
+const chars = "love";
+const cellSize = 5;
+
+function getRevealEase() {
+    let progress = revealStartedAt
+        ? constrain((millis() - revealStartedAt) / revealDuration, 0, 1)
+        : 1;
+    return 1 - pow(1 - progress, 3);
+}
+
+function mousePressed() {
+    if (!mouseInCanvas()) return false;
+
+    let zoomScale = lerp(2.3, 1, getRevealEase());
+    ripples.push({
+        x: (mouseX - width / 2) / zoomScale + width / 2,
+        y: (mouseY - height / 2) / zoomScale + height / 2,
+        startedAt: millis()
+    });
+
+    return false;
+}
+
+function touchStarted() {
+    return mousePressed();
+}
+
+function mouseInCanvas() {
+    return mouseX >= 0 &&
+        mouseY >= 0 &&
+        mouseX <= width &&
+        mouseY <= height;
+}
+
+function setup() {
+    createCanvas(800, 800);
+
+    textFont("monospace");
+    textSize(4.5);
+    textAlign(CENTER, CENTER);
+
+    colorMode(RGB, 255);
+    noStroke();
+
+    document.getElementById("upload")
+        .addEventListener("change", function(e) {
+
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const url = URL.createObjectURL(file);
+
+            loadImage(url, loaded => {
+                img = loaded;
+
+                img.resize(
+                    floor(width / cellSize),
+                    0
+                );
+
+                resizeCanvas(
+                    img.width * cellSize,
+                    img.height * cellSize
+                );
+
+                img.loadPixels();
+                revealStartedAt = millis();
+                URL.revokeObjectURL(url);
+            });
+        });
+}
+
+function draw() {
+    background(0);
+
+    if (!img) return;
+
+    let mouseDeltaX = mouseX - pmouseX;
+    let mouseDeltaY = mouseY - pmouseY;
+    mouseMotionX = mouseMotionX * 0.82 + mouseDeltaX * 0.18;
+    mouseMotionY = mouseMotionY * 0.82 + mouseDeltaY * 0.18;
+    let revealEase = getRevealEase();
+    let zoomScale = lerp(2.3, 1, revealEase);
+    let effectMouseX = (mouseX - width / 2) / zoomScale + width / 2;
+    let effectMouseY = (mouseY - height / 2) / zoomScale + height / 2;
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+        let rippleAge = millis() - ripples[i].startedAt;
+        if (rippleAge > 1100) {
+            ripples.splice(i, 1);
+        }
+    }
+
+    push();
+    translate(width / 2, height / 2);
+    scale(zoomScale);
+    translate(-width / 2, -height / 2);
+
+    for (let y = 0; y < img.height; y++) {
+        for (let x = 0; x < img.width; x++) {
+
+            let i = (x + y * img.width) * 4;
+
+            let r = img.pixels[i];
+            let g = img.pixels[i + 1];
+            let b = img.pixels[i + 2];
+
+            let charIndex = (x + y) % chars.length;
+            let character = chars.charAt(charIndex);
+
+            let px = x * cellSize + cellSize / 2;
+            let py = y * cellSize + cellSize / 2;
+
+            let revealNoise = (
+                ((x * 374761393 + y * 668265263) ^ 0) % 1000
+            ) / 1000;
+            revealNoise = abs(revealNoise);
+
+            if (revealNoise > revealEase) continue;
+            let revealAmount = constrain(
+                (revealEase - revealNoise) / 0.12,
+                0,
+                1
+            );
+
+            let dx = effectMouseX - px;
+            let dy = effectMouseY - py;
+            let hoverDistance = sqrt(dx * dx + dy * dy);
+            let hoverRadius = 110;
+            let hoverStrength = max(0, 1 - hoverDistance / hoverRadius);
+            let wave = (mouseMotionX * 0.2 + mouseMotionY * 0.7) *
+                hoverStrength;
+
+            let rippleOffsetX = 0;
+            let rippleOffsetY = 0;
+
+            for (let ripple of ripples) {
+                let rippleDx = px - ripple.x;
+                let rippleDy = py - ripple.y;
+                let rippleDistance = sqrt(
+                    rippleDx * rippleDx +
+                    rippleDy * rippleDy
+                );
+                let rippleAge = millis() - ripple.startedAt;
+                let rippleRadius = rippleAge * 0.28;
+                let ringWidth = 34;
+                let ringDistance = abs(rippleDistance - rippleRadius);
+                let rippleStrength = max(
+                    0,
+                    1 - ringDistance / ringWidth
+                ) * (1 - rippleAge / 1100);
+
+                if (rippleStrength > 0 && rippleDistance > 0) {
+                    let directionX = rippleDx / rippleDistance;
+                    let directionY = rippleDy / rippleDistance;
+                    let dropStrength = sin(rippleStrength * PI);
+                    rippleOffsetX += directionX * dropStrength * 7;
+                    rippleOffsetY += directionY * dropStrength * 7;
+                    wave += directionY * dropStrength * 12;
+                }
+            }
+
+            // Preserve the uploaded image's real red, green, and blue values.
+            // A small hover boost adds depth without changing the source hue.
+            let colorBoost = 1 + hoverStrength * 0.18;
+            let displayR = constrain(r * colorBoost, 0, 255);
+            let displayG = constrain(g * colorBoost, 0, 255);
+            let displayB = constrain(b * colorBoost, 0, 255);
+
+            fill(
+                displayR,
+                displayG,
+                displayB,
+                constrain(revealAmount * 255, 0, 255)
+            );
+
+            text(
+                character,
+                px + rippleOffsetX,
+                py + wave + rippleOffsetY
+            );
+        }
+    }
+    pop();
+}
+</script>
+
+</body>
+</html>
